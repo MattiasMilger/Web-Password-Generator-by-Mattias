@@ -5,7 +5,7 @@ const MAX_SPECIFIC_WORD_LENGTH = 100;
 
 // Factory defaults for when input fields are left blank
 const FACTORY_DEFAULTS = {
-    length: 14,
+    length: 16,
     punctuation: 2,
     digits: 2,
     capitals: 2,
@@ -20,14 +20,6 @@ const ERROR_MESSAGES = {
     exceeds_max: (max) => `Value is too large. Maximum allowed: ${max}.`,
     short_password: (min) => `Password length has been increased to ${min} to meet the requirements.`,
     max_password_length: `Maximum password length is ${MAX_PASSWORD_LENGTH}.`,
-    max_passwords: `Maximum number of passwords allowed is ${MAX_PASSWORDS}.`,
-    
-    // Keeping these generic errors in case non-blank, non-numeric values are entered.
-    positive_length: "Password length must be a positive whole number.",
-    positive_num_passwords: "Number of Passwords must be a positive whole number.",
-    positive_combined: "Password length and number of passwords must be positive whole numbers.", 
-    
-    // NEW ERROR MESSAGE
     exceeds_min_requirement: "Meeting the requirements would exceed the password length limit.",
     
     // AUTO-CORRECTION MESSAGES
@@ -190,7 +182,9 @@ function createRandomCharacters(count, charSet, disambiguate) {
 // NEW: Generate pronounceable password base
 function createPronounceableBase(length, disambiguate) {
     const result = [];
-    let useConsonant = Math.random() > 0.5; // Randomly start with consonant or vowel
+    const startBuffer = new Uint8Array(1);
+    window.crypto.getRandomValues(startBuffer);
+    let useConsonant = (startBuffer[0] & 1) === 1; // Randomly start with consonant or vowel
 
     while (result.length < length) {
         const char = useConsonant
@@ -370,7 +364,7 @@ function showInfoHandler() {
 
 <div class="info-section">
     <strong>Auto-Default Loading</strong>
-    <p>If you press **Create Password(s)** when all primary fields are empty/zero, the factory defaults will automatically load and generate passwords.</p>
+    <p>If you press <strong>Create Password(s)</strong> when all primary fields are empty/zero, the factory defaults will automatically load and generate passwords.</p>
 </div>
 
 <div class="info-section">
@@ -440,19 +434,7 @@ function generatePasswordHandler(showSuccessMessage = true) {
         let correctionMessage = "";
 
         // Check if all fields are blank/zero and auto-load defaults
-        const inputsAreBlankOrZero = (
-            ui.length.value.trim() === "" || ui.length.value.trim() === "0"
-        ) && (
-            ui.punctuation.value.trim() === "" || ui.punctuation.value.trim() === "0"
-        ) && (
-            ui.digits.value.trim() === "" || ui.digits.value.trim() === "0"
-        ) && (
-            ui.capitals.value.trim() === "" || ui.capitals.value.trim() === "0"
-        ) && (
-            ui.specificWord.value.trim() === ""
-        ) && (
-            ui.numPasswords.value.trim() === "" || ui.numPasswords.value.trim() === "0"
-        );
+        const inputsAreBlankOrZero = areInputsBlank();
         
         if (inputsAreBlankOrZero) {
             loadFactoryDefaults(); // Load defaults
@@ -463,9 +445,9 @@ function generatePasswordHandler(showSuccessMessage = true) {
         }
 
         // 1. Get auxiliary inputs and calculate minLen early
-        const punct = getEntryValueFromText(ui.punctuation.value, 'punctuation', MAX_PASSWORDS);
-        const digits = getEntryValueFromText(ui.digits.value, 'digits', MAX_PASSWORDS);
-        const caps = getEntryValueFromText(ui.capitals.value, 'capitals', MAX_PASSWORDS);
+        const punct = getEntryValueFromText(ui.punctuation.value, 'punctuation', MAX_PASSWORD_LENGTH);
+        const digits = getEntryValueFromText(ui.digits.value, 'digits', MAX_PASSWORD_LENGTH);
+        const caps = getEntryValueFromText(ui.capitals.value, 'capitals', MAX_PASSWORD_LENGTH);
         const minLen = punct + digits + caps + specificWord.length;
 
         // Check if requirements exceed max allowed length
@@ -582,35 +564,19 @@ function generatePasswordHandler(showSuccessMessage = true) {
 }
 
 function copyToClipboardHandler(copySelected) {
-    let textToCopy = '';
-    
-    if (copySelected) {
-        const selectedOptions = Array.from(ui.passwordsSelect.selectedOptions);
-        if (selectedOptions.length === 0) {
-            showMessage("Please select one or more passwords to copy.", 'warning');
-            return;
-        }
-        textToCopy = selectedOptions.map(opt => opt.value).join('\n');
-        
-        navigator.clipboard.writeText(textToCopy).then(() => {
-            showMessage('Selected password(s) copied to clipboard.', 'info');
-        }).catch(err => {
-            showMessage('Failed to copy text. Check browser permissions.', 'error');
-        });
-    } else {
-        const allOptions = Array.from(ui.passwordsSelect.options);
-        if (allOptions.length === 0) {
-            showMessage("No password to copy.", 'warning');
-            return;
-        }
-        textToCopy = allOptions.map(opt => opt.value).join('\n');
-        
-        navigator.clipboard.writeText(textToCopy).then(() => {
-            showMessage('All passwords copied to clipboard.', 'info');
-        }).catch(err => {
-            showMessage('Failed to copy text. Check browser permissions.', 'error');
-        });
+    const options = Array.from(copySelected ? ui.passwordsSelect.selectedOptions : ui.passwordsSelect.options);
+    if (options.length === 0) {
+        showMessage(copySelected ? "Please select one or more passwords to copy." : "No password to copy.", 'warning');
+        return;
     }
+    const textToCopy = options.map(opt => opt.value).join('\n');
+    const successMessage = copySelected ? 'Selected password(s) copied to clipboard.' : 'All passwords copied to clipboard.';
+
+    navigator.clipboard.writeText(textToCopy).then(() => {
+        showMessage(successMessage, 'info');
+    }).catch(() => {
+        showMessage('Failed to copy text. Check browser permissions.', 'error');
+    });
 }
 
 // Handler for Enter key press
@@ -622,7 +588,7 @@ function handleEnterKey(event) {
 }
 
 // --- EVENT LISTENERS ---
-ui.btnCreate.addEventListener('click', generatePasswordHandler);
+ui.btnCreate.addEventListener('click', () => generatePasswordHandler());
 ui.btnClear.addEventListener('click', resetFieldsHandler); 
 ui.btnToggleTheme.addEventListener('click', toggleDarkMode);
 ui.btnShowInfo.addEventListener('click', showInfoHandler);
@@ -678,7 +644,6 @@ ui.btnCopyAll.addEventListener('click', () => copyToClipboardHandler(false));
 // Initialize in Dark Mode AND generate a password on load
 document.addEventListener('DOMContentLoaded', () => {
     updatePasswordList([]);
-    ui.body.classList.add('dark-mode');
     // Roll a password per default on page load (without showing success message)
     generatePasswordHandler(false);
 });

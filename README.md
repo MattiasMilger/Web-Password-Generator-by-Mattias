@@ -42,7 +42,7 @@ Web Password Generator by Mattias/
 
 ## How It Works
 
-1. **Default settings** load on startup (length 14, 2 punctuation, 2 digits, 2 capitals, 1 password).
+1. **Default settings** load on startup (length 16, 2 punctuation, 2 digits, 2 capitals, 1 password).
 2. The user configures password requirements using the input fields and checkboxes.
 3. Passwords are generated using the **Web Crypto API** (`crypto.getRandomValues()`) for cryptographically secure randomness.
 4. In **regular mode**, character groups (lowercase, uppercase, digits, punctuation) are generated separately, then cryptographically shuffled.
